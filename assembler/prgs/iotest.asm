@@ -1,0 +1,7 @@
+.org 16
+SUM @A 1 @A
+LDR @L 0
+STR 8 @A
+STR
+JIQ 16 @L @Z
+HLT
