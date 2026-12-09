@@ -2,13 +2,19 @@ mod cpu;
 mod inputs;
 
 use cpu::Cpu;
+use crossterm::style::Color;
 use std::fs;
 use std::io::{self, Write};
+use raylib::prelude::*;
 
 fn main() -> std::io::Result<()> {
   // clock speed in hertz
   const CLOCK_SPEED: u64 = 100;
   let program_file: String;
+  let (mut rl, thread) = raylib::init()
+    .size(640, 480)
+    .title("Hello, World")
+    .build();
 
   // start command line
   loop {
@@ -43,7 +49,12 @@ fn main() -> std::io::Result<()> {
   cpu.load_program(&program);
 
   // execute instructions
-  while cpu.step() {
+  while cpu.step() && !rl.window_should_close() {
+    // draw window
+    let mut display = rl.begin_drawing(&thread);
+    display.clear_background(raylib::prelude::Color::WHITE);
+    display.draw_text("Hello, World", 12, 12, 20, raylib::prelude::Color::BLACK);
+
     // read inputs
     match inputs::read_key()? {
       Some(value) => cpu.ram[0] = value,
