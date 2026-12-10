@@ -86,10 +86,10 @@ fn main() -> std::io::Result<()> {
       let x = i32::try_from(4 * (i % 8)).expect("fail");
       let y = i32::try_from(i / 8).expect("fail");
 
-      display.draw_rectangle(x    , y, 8, 8, pix_a);
-      display.draw_rectangle(x + 1, y, 8, 8, pix_b);
-      display.draw_rectangle(x + 2, y, 8, 8, pix_c);
-      display.draw_rectangle(x + 3, y, 8, 8, pix_d);
+      display.draw_rectangle(8 * x     , y * 8, 8, 8, pix_a);
+      display.draw_rectangle(8 * x +  8, y * 8, 8, 8, pix_b);
+      display.draw_rectangle(8 * x + 16, y * 8, 8, 8, pix_c);
+      display.draw_rectangle(8 * x + 24, y * 8, 8, 8, pix_d);
     }
 
     // read inputs
