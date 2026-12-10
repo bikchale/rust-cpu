@@ -2,7 +2,6 @@ mod cpu;
 mod inputs;
 
 use cpu::Cpu;
-use crossterm::style::Color;
 use std::fs;
 use std::io::{self, Write};
 use raylib::prelude::*;
