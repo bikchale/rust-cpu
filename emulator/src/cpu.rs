@@ -6,7 +6,7 @@ pub struct Cpu {
 impl Cpu {
   pub fn new() -> Self {
     let mut data_locs = [0x0000; 16];
-    data_locs[13] = 0xFD80; // stack pointer
+    data_locs[13] = 0xFE00; // stack pointer
     data_locs[14] = 0x0010; // program counter
 
     Self {
