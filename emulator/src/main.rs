@@ -31,6 +31,18 @@ fn get_colour(id: u16) -> Color {
 fn main() -> std::io::Result<()> {
   // clock speed in hertz
   const CLOCK_SPEED: u64 = 100;
+  const KEYS: [KeyboardKey; 10] = [
+    KeyboardKey::KEY_W,
+    KeyboardKey::KEY_A,
+    KeyboardKey::KEY_S,
+    KeyboardKey::KEY_D,
+    KeyboardKey::KEY_UP,
+    KeyboardKey::KEY_DOWN,
+    KeyboardKey::KEY_LEFT,
+    KeyboardKey::KEY_RIGHT,
+    KeyboardKey::KEY_Z,
+    KeyboardKey::KEY_X,
+  ];
   let program_file: String;
 
 
@@ -51,7 +63,7 @@ fn main() -> std::io::Result<()> {
   let mut cpu = Cpu::new();
 
   // load program to RAM
-  let _raw_mode = inputs::RawMode::new().expect("Failed to enable raw mode");
+  //let _raw_mode = inputs::RawMode::new().expect("Failed to enable raw mode");
   let code_string = fs::read_to_string(program_file).expect("Failure");
   let program: Vec<u16> = code_string
     .lines()
@@ -93,9 +105,12 @@ fn main() -> std::io::Result<()> {
     }
 
     // read inputs
-    match inputs::read_key()? {
-      Some(value) => cpu.ram[0] = value,
-      None => print!("\r"),
+    for i in 0..KEYS.len() {
+      if display.is_key_down(KEYS[i]) {
+        cpu.ram[0] = u16::try_from(i).expect("not valid u16") + 1;
+      }/* else {
+        cpu.ram[0] = 0;
+      }?*/
     }
 
     print!("\x1B[2J\x1B[1;1H"); // clears screen
