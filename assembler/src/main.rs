@@ -33,7 +33,6 @@ fn main() {
 
   // check whether assembler instructions
   for instr in tokens.iter() {
-    println!("{:?}", instr);
     match instr {
       parsing::Instr::Org(addr) => {
         // calculate how much whitespace to add (new - current)
