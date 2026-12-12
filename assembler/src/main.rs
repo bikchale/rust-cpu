@@ -97,7 +97,7 @@ fn main() {
         if let Some(op) = Data_loc::get_opcode(rs2).or(Data_loc::get_opcode(rd)) {
           compiled.push_str(&format!("8{}0{}{:04X}\n", bdl(rd), bdl(rs2), op));
         } else {
-          compiled.push_str(&format!("8{}0{}0000", bdl(rd), bdl(rs2)));
+          compiled.push_str(&format!("8{}0{}0000\n", bdl(rd), bdl(rs2)));
         }
       },
       parsing::Instr::STR(rd, rs2) => {
