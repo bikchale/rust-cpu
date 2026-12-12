@@ -1,5 +1,4 @@
 mod cpu;
-mod inputs;
 
 use cpu::Cpu;
 use std::fs;
@@ -63,7 +62,6 @@ fn main() -> std::io::Result<()> {
   let mut cpu = Cpu::new();
 
   // load program to RAM
-  //let _raw_mode = inputs::RawMode::new().expect("Failed to enable raw mode");
   let code_string = fs::read_to_string(program_file).expect("Failure");
   let program: Vec<u16> = code_string
     .lines()
@@ -112,9 +110,7 @@ fn main() -> std::io::Result<()> {
         } else {
           cpu.ram[1] = u16::try_from(i).expect("not valid u16") + 1;
         }
-      }/* else {
-        cpu.ram[0] = 0;
-      }?*/
+      }
     }
 
     print!("\x1B[2J\x1B[1;1H"); // clears screen
