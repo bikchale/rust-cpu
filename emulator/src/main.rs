@@ -107,7 +107,11 @@ fn main() -> std::io::Result<()> {
     // read inputs
     for i in 0..KEYS.len() {
       if display.is_key_down(KEYS[i]) {
-        cpu.ram[0] = u16::try_from(i).expect("not valid u16") + 1;
+        if cpu.ram[0] == 0 {
+          cpu.ram[0] = u16::try_from(i).expect("not valid u16") + 1;
+        } else {
+          cpu.ram[1] = u16::try_from(i).expect("not valid u16") + 1;
+        }
       }/* else {
         cpu.ram[0] = 0;
       }?*/
