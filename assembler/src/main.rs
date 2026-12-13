@@ -20,6 +20,7 @@ fn bdl(loc: &Data_loc) -> &'static str {
     Data_loc::SP => "D",
     Data_loc::PC => "E",
     Data_loc::OP(_) => "F",
+    Data_loc::Label(_) => unreachable!("Labels should already be resolved"),
   }
 }
 
@@ -34,13 +35,15 @@ fn main() {
   // check whether assembler instructions
   for instr in tokens.iter() {
     match instr {
+      parsing::Instr::Label(_) => unreachable!("Labels should already be resolved"),
       parsing::Instr::Org(addr) => {
-        // calculate how much whitespace to add (new - current)
-        let ws_len = (*addr - u16::try_from(compiled.len() / 9).expect("fail")) / 2;
+        let current_byte_addr = u16::try_from((compiled.len() / 9) * 2).expect("fail");
+        let ws_len = (*addr - current_byte_addr) / 2;
         for _ in 0..ws_len {
           compiled.push_str("00000000\n");
         }
       },
+
       parsing::Instr::NOP => compiled.push_str("00000000\n"),
       parsing::Instr::HLT => compiled.push_str("F0000000\n"),
 
