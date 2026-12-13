@@ -131,6 +131,7 @@ fn main() {
     };
   }
 
+  compiled.pop();
   println!("{}", compiled);
 }
 
