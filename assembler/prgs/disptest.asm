@@ -1,6 +1,27 @@
 .org 16
-SET @A 43981 ; 0xabcd
-STR 65280 @A ; 0xff00
-LDR @L 0
-JIQ 20 @L @Z
+SET @A 0
+SET @G 3840
+SET @B 1799 ; BWBW
+SET @C 1911 ; BWWW
+SET @D 112  ; BBWB
+
+; draw HI in corner
+STR 65288 @B
+STR 65289 @C
+STR 65296 @B
+STR 65297 @D
+STR 65304 @C
+STR 65305 @D
+STR 65312 @B
+STR 65313 @D
+STR 65320 @B
+STR 65321 @C
+
+loop:
+  STR 65290 @A
+  SUM @A @A 256
+  JLT loop @A @G
+  SET @A 0
+  SET @PC loop
+
 HLT

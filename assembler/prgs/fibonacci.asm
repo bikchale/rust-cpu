@@ -15,9 +15,10 @@ SET @B 1
 SET @C 2
 SET @L 46368
 
-SET @A @B
-SET @B @C
-SUM @C @A @B
-STR 8 @C
-JLT 24 @C @L
+loop:
+  SET @A @B
+  SET @B @C
+  SUM @C @A @B
+  STR 8 @C
+  JLT loop @C @L
 HLT
