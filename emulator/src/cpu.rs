@@ -44,11 +44,11 @@ impl Cpu {
       (0x0, _, _, _, _) => println!(),
 
       (0x1, rd, rs1, rs2, _) => {
-        self.data_locs[rd] = self.data_locs[rs1] + self.data_locs[rs2];
+        self.data_locs[rd] = self.data_locs[rs1].wrapping_add(self.data_locs[rs2]);
       }
 
       (0x2, rd, rs1, rs2, _) => {
-        self.data_locs[rd] = self.data_locs[rs1] + self.data_locs[rs2];
+        self.data_locs[rd] = self.data_locs[rs1].wrapping_sub(self.data_locs[rs2]);
       }
 
       (0x3, rd, _, rs2, _) => {
