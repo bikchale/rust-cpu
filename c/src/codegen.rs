@@ -1,23 +1,35 @@
 use std::collections::HashMap;
 use crate::lexer::TokenKind;
-use crate::parser::{Expr, Function, Stmt};
+use crate::parser::{Expr, Function, Stmt, Type};
+
+const REGS: [&str; 11] = ["@A", "@B", "@C", "@D", "@E", "@F", "@G", "@H", "@I", "@J", "@K"];
+
+#[derive(Clone)]
+struct LocalVar {
+    offset: i16,
+    is_array: bool,
+}
 
 pub struct Codegen {
     out: String,
+    data_section: String,
     label_id: usize,
-    locals: HashMap<String, i16>,
+    locals: HashMap<String, LocalVar>,
     next_local_offset: u16,
     current_fn_epilogue: String,
+    reg_depth: usize,
 }
 
 impl Codegen {
     pub fn new() -> Self {
         Self {
             out: String::new(),
+            data_section: String::new(),
             label_id: 0,
             locals: HashMap::new(),
-            next_local_offset: 0xFE00, // 65024
+            next_local_offset: 0,
             current_fn_epilogue: String::new(),
+            reg_depth: 0,
         }
     }
 
@@ -48,12 +60,26 @@ impl Codegen {
         self.line(&format!("LDR {} @SP", reg));
     }
 
+    /// Allocates a temporary register, spilling to the stack only if @A..@K are all busy.
+    fn with_temp<F: FnOnce(&mut Self, &str)>(&mut self, f: F) {
+        if self.reg_depth < REGS.len() {
+            let reg = REGS[self.reg_depth];
+            self.reg_depth += 1;
+            f(self, reg);
+            self.reg_depth -= 1;
+        } else {
+            self.push("@K");
+            f(self, "@K");
+            self.pop("@K");
+        }
+    }
+
     pub fn generate(mut self, funcs: &[Function]) -> String {
         self.out.push_str(".org 16\n");
-        self.line("SET @SP 65024");
+        self.line("SET @SP 65024"); // 0xFE00
         self.line("SET @L 65024");
 
-        // Call main() and halt when it returns
+        // Call main() and halt on return
         self.line("SET @A _program_end");
         self.push("@A");
         self.line("SET @PC main");
@@ -64,12 +90,18 @@ impl Codegen {
         for func in funcs {
             self.gen_function(func);
         }
+
+        if !self.data_section.is_empty() {
+            self.out.push_str("; --- String & Static Data ---\n");
+            self.out.push_str(&self.data_section);
+        }
         self.out
     }
 
     fn gen_function(&mut self, func: &Function) {
         self.locals.clear();
         self.next_local_offset = 0;
+        self.reg_depth = 0;
         self.current_fn_epilogue = format!("_epilogue_{}", func.name);
 
         self.label(&func.name);
@@ -79,7 +111,10 @@ impl Codegen {
         let n_params = func.params.len() as i16;
         for (i, param) in func.params.iter().enumerate() {
             let offset = -(n_params - i as i16 + 2);
-            self.locals.insert(param.name.clone(), offset);
+            self.locals.insert(param.name.clone(), LocalVar {
+                offset,
+                is_array: false, // Array parameters decay to pointers in C
+            });
         }
 
         for stmt in &func.body {
@@ -96,32 +131,35 @@ impl Codegen {
 
     fn gen_stmt(&mut self, stmt: &Stmt) {
         match stmt {
-            Stmt::VarDecl { name, init, .. } => {
-                let offset = self.next_local_offset;
-                self.next_local_offset += 1;
-                self.locals.insert(name.clone(), offset as i16);
+            Stmt::VarDecl { ty, name, init } => {
+                let offset = self.next_local_offset as i16;
+                let (size, is_array) = match ty {
+                    Type::Array(_, len) => (*len as u16, true),
+                    _ => (1, false),
+                };
 
-                if let Some(expr) = init {
-                    self.gen_expr(expr);
+                self.next_local_offset += size;
+                self.locals.insert(name.clone(), LocalVar { offset, is_array });
+
+                if is_array {
+                    self.line(&format!("SUM @SP @SP {}", size));
+                } else if let Some(expr) = init {
+                    self.gen_expr(expr, "@A");
+                    self.push("@A");
                 } else {
                     self.push("@Z");
                 }
             }
 
-
-
             Stmt::Expr(expr) => {
-                self.gen_expr(expr);
-                self.pop("@A");
+                self.gen_expr(expr, "@A");
             }
 
             Stmt::If { cond, then_branch, else_branch } => {
                 let else_lbl = self.new_label("else");
                 let end_lbl = self.new_label("endif");
 
-                self.gen_expr(cond);
-                self.pop("@A");
-                // Only ONE immediate (`else_lbl`) because zero is `@Z`!
+                self.gen_expr(cond, "@A");
                 self.line(&format!("JIQ {} @A @Z", else_lbl));
 
                 self.gen_stmt(then_branch);
@@ -139,15 +177,14 @@ impl Codegen {
                 let end_lbl = self.new_label("endwhile");
 
                 self.label(&start_lbl);
-                self.gen_expr(cond);
-                self.pop("@A");
-                // Only ONE immediate (`end_lbl`) because zero is `@Z`!
+                self.gen_expr(cond, "@A");
                 self.line(&format!("JIQ {} @A @Z", end_lbl));
 
                 self.gen_stmt(body);
                 self.line(&format!("SET @PC {}", start_lbl));
                 self.label(&end_lbl);
             }
+
             Stmt::For { init, cond, step, body } => {
                 let start_lbl = self.new_label("for");
                 let end_lbl = self.new_label("endfor");
@@ -158,22 +195,19 @@ impl Codegen {
 
                 self.label(&start_lbl);
                 if let Some(cond_expr) = cond {
-                    self.gen_expr(cond_expr);
-                    self.pop("@A");
+                    self.gen_expr(cond_expr, "@A");
                     self.line(&format!("JIQ {} @A @Z", end_lbl));
                 }
 
                 self.gen_stmt(body);
 
                 if let Some(step_expr) = step {
-                    self.gen_expr(step_expr);
-                    self.pop("@A"); // Discard step expression result
+                    self.gen_expr(step_expr, "@A");
                 }
 
                 self.line(&format!("SET @PC {}", start_lbl));
                 self.label(&end_lbl);
             }
-
 
             Stmt::Block(stmts) => {
                 for s in stmts {
@@ -183,8 +217,7 @@ impl Codegen {
 
             Stmt::Return(expr) => {
                 if let Some(e) = expr {
-                    self.gen_expr(e);
-                    self.pop("@A");
+                    self.gen_expr(e, "@A"); // Return value always lives in @A
                 }
                 let epilogue = self.current_fn_epilogue.clone();
                 self.line(&format!("SET @PC {}", epilogue));
@@ -194,196 +227,204 @@ impl Codegen {
         }
     }
 
-    fn gen_addr(&mut self, expr: &Expr) {
+    /// Computes the memory address of an lvalue (variable, *ptr, or base[idx]) directly into `dst`.
+    fn gen_addr(&mut self, expr: &Expr, dst: &str) {
         match expr {
             Expr::Ident(name) => {
-                let offset = *self.locals.get(name)
+                let var = self.locals.get(name)
                     .unwrap_or_else(|| panic!("Undefined variable: {}", name));
-                if offset >= 0 {
-                    self.line(&format!("SUM @A @L {}", offset));
+                if var.offset >= 0 {
+                    self.line(&format!("SUM {} @L {}", dst, var.offset));
                 } else {
-                    self.line(&format!("DIF @A @L {}", -offset));
+                    self.line(&format!("DIF {} @L {}", dst, -var.offset));
                 }
-                self.push("@A");
             }
 
             Expr::Unary { op: TokenKind::Star, expr: inner } => {
-                self.gen_expr(inner);
+                // Address of `*ptr` is the value of `ptr`
+                self.gen_expr(inner, dst);
             }
+
             Expr::Index { target, index } => {
-                self.gen_expr(target);
-                self.gen_expr(index);
-                self.pop("@B");
-                self.pop("@A");
-                self.line("SUM @A @A @B");
-                self.push("@A");
+                // `target` evaluates to base address (whether `target` is a pointer or decayed array)
+                self.gen_expr(target, dst);
+                self.with_temp(|this, idx_reg| {
+                    this.gen_expr(index, idx_reg);
+                    this.line(&format!("SUM {} {} {}", dst, dst, idx_reg));
+                });
             }
+
             _ => panic!("Cannot take address of expression: {:?}", expr),
         }
     }
 
-    fn gen_expr(&mut self, expr: &Expr) {
+    /// Evaluates `expr` and places its value directly into `dst`.
+    fn gen_expr(&mut self, expr: &Expr, dst: &str) {
+        // Reserve `dst` so nested sub-expressions won't clobber it
+        let bumped = if self.reg_depth < REGS.len() && REGS[self.reg_depth] == dst {
+            self.reg_depth += 1;
+            true
+        } else {
+            false
+        };
+
         match expr {
             Expr::Int(n) => {
-                self.line(&format!("SET @A {}", n));
-                self.push("@A");
+                self.line(&format!("SET {} {}", dst, *n as u16));
             }
 
             Expr::Char(c) => {
-                self.line(&format!("SET @A {}", *c as u16));
-                self.push("@A");
+                self.line(&format!("SET {} {}", dst, *c as u16));
             }
 
-            Expr::Ident(_) => {
-                self.gen_addr(expr);
-                self.pop("@A");
-                self.line("LDR @A @A");
-                self.push("@A");
+            Expr::String(s) => {
+                let lbl = self.new_label("str");
+                self.data_section.push_str(&format!("{}:\n", lbl));
+                for ch in s.chars() {
+                    self.data_section.push_str(&format!("  .word {}\n", ch as u16));
+                }
+                self.data_section.push_str("  .word 0\n");
+                self.line(&format!("SET {} {}", dst, lbl));
+            }
+
+            Expr::Ident(name) => {
+                let is_array = self.locals.get(name)
+                    .unwrap_or_else(|| panic!("Undefined variable: {}", name))
+                    .is_array;
+
+                self.gen_addr(expr, dst);
+                if !is_array {
+                    // Scalars & pointers load their value; arrays decay to their base address
+                    self.line(&format!("LDR {} {}", dst, dst));
+                }
             }
 
             Expr::Unary { op: TokenKind::Amp, expr } => {
-                self.gen_addr(expr);
+                self.gen_addr(expr, dst);
             }
 
             Expr::Unary { op: TokenKind::Star, expr } => {
-                self.gen_expr(expr);
-                self.pop("@A");
-                self.line("LDR @A @A");
-                self.push("@A");
+                self.gen_expr(expr, dst);
+                self.line(&format!("LDR {} {}", dst, dst));
             }
 
             Expr::Index { .. } => {
-                self.gen_addr(expr);
-                self.pop("@A");
-                self.line("LDR @A @A");
-                self.push("@A");
+                self.gen_addr(expr, dst);
+                self.line(&format!("LDR {} {}", dst, dst));
             }
 
-            Expr::Unary { op: TokenKind::Minus, expr } => {
-                self.gen_expr(expr);
-                self.pop("@A");
-                self.line("DIF @A @Z @A"); // 0 - @A using @Z
-                self.push("@A");
-            }
-
-            Expr::Unary { op: TokenKind::Tilde, expr } => {
-                self.gen_expr(expr);
-                self.pop("@A");
-                self.line("NOT @A @A");
-                self.push("@A");
-            }
-
-            Expr::Binary { op: TokenKind::Assign, left, right } => {
-                self.gen_addr(left);
-                self.gen_expr(right);
-                self.pop("@B");
-                self.pop("@A");
-                self.line("STR @A @B");
-                self.push("@B");
-            }
-
-            Expr::Binary { op, left, right } => {
-                self.gen_expr(left);
-                self.gen_expr(right);
-                self.pop("@B");
-                self.pop("@A");
-
-                match op {
-                    TokenKind::Plus  => self.line("SUM @A @A @B"),
-                    TokenKind::Minus => self.line("DIF @A @A @B"),
-                    TokenKind::AndAnd   => self.line("AND @A @A @B"),
-                    TokenKind::Pipe  => self.line("OOR @A @A @B"),
-                    TokenKind::Caret => self.line("XOR @A @A @B"),
-                    TokenKind::Star  => {
-                        let loop_lbl = self.new_label("mul_loop");
-                        let skip_lbl = self.new_label("mul_skip");
-                        let done_lbl = self.new_label("mul_done");
-
-                        self.line("SET @C @Z");
-                        self.line("SET @D 1");
-                        self.label(&loop_lbl);
-                        self.line(&format!("JIQ {} @B @Z", done_lbl));
-                        self.line("AND @E @B @D");
-                        self.line(&format!("JIQ {} @E @Z", skip_lbl));
-                        self.line("SUM @C @C @A");
-                        self.label(&skip_lbl);
-                        self.line("SFT @A @A @Z"); // @Z = 0 -> shift left
-                        self.line("SFT @B @B @D"); // @D = 1 -> shift right
-                        self.line(&format!("SET @PC {}", loop_lbl));
-                        self.label(&done_lbl);
-                        self.line("SET @A @C");
-                    }
-                    TokenKind::Lt => {
-                        let t = self.new_label("lt_true");
-                        let done = self.new_label("lt_done");
-                        self.line(&format!("JLT {} @A @B", t));
-                        self.line("SET @A @Z");
-                        self.line(&format!("SET @PC {}", done));
-                        self.label(&t);
-                        self.line("SET @A 1");
-                        self.label(&done);
-                    }
-                    TokenKind::Eq => {
-                        let t = self.new_label("eq_true");
-                        let done = self.new_label("eq_done");
-                        self.line(&format!("JIQ {} @A @B", t));
-                        self.line("SET @A @Z");
-                        self.line(&format!("SET @PC {}", done));
-                        self.label(&t);
-                        self.line("SET @A 1");
-                        self.label(&done);
-                    }
-                    TokenKind::Ne => {
-                        let t = self.new_label("ne_true");
-                        let done = self.new_label("ne_done");
-                        self.line(&format!("JIQ {} @A @B", t));
-                        self.line("SET @A 1"); // Not equal -> 1
-                        self.line(&format!("SET @PC {}", done));
-                        self.label(&t);
-                        self.line("SET @A @Z"); // Equal -> 0
-                        self.label(&done);
-                    }
-                    TokenKind::Gt => {
-                        let t = self.new_label("gt_true");
-                        let done = self.new_label("gt_done");
-                        self.line(&format!("JLT {} @B @A", t)); // a > b is just b < a!
-                        self.line("SET @A @Z");
-                        self.line(&format!("SET @PC {}", done));
-                        self.label(&t);
-                        self.line("SET @A 1");
-                        self.label(&done);
-                    }
-
-                    _ => panic!("Operator not implemented yet: {:?}", op),
-                }
-                self.push("@A");
-            }
-
-            Expr::Call { callee, args } => {
-                let Expr::Ident(fn_name) = callee.as_ref() else {
-                    panic!("Only direct function calls supported");
-                };
-
-                for arg in args {
-                    self.gen_expr(arg);
-                }
-
-                let ret_lbl = self.new_label("call_ret");
-                self.line(&format!("SET @A {}", ret_lbl));
-                self.push("@A");
-                self.line(&format!("SET @PC {}", fn_name));
-
-                self.label(&ret_lbl);
-
-                if !args.is_empty() {
-                    self.line(&format!("DIF @SP @SP {}", args.len()));
-                }
-                self.push("@A");
-            }
-
-
-            _ => panic!("Expression not implemented yet: {:?}", expr),
-        }
-    }
+Expr::Unary { op: TokenKind::Minus, expr } => {
+self.gen_expr(expr, dst);
+self.line(&format!("DIF {} @Z {}", dst, dst));
 }
-
+Expr::Unary { op: TokenKind::Tilde, expr } => {
+self.gen_expr(expr, dst);
+self.line(&format!("NOT {} {}", dst, dst));
+}
+Expr::Unary { op: TokenKind::Bang, expr } => {
+let t = self.new_label("not_true");
+let done = self.new_label("not_done");
+self.gen_expr(expr, dst);
+self.line(&format!("JIQ {} {} @Z", t, dst));
+self.line(&format!("SET {} @Z", dst));
+self.line(&format!("SET @PC {}", done));
+self.label(&t);
+self.line(&format!("SET {} 1", dst));
+self.label(&done);
+}
+Expr::Binary { op: TokenKind::Assign, left, right } => {
+self.gen_addr(left, dst);
+self.with_temp(|this, val_reg| {
+this.gen_expr(right, val_reg);
+this.line(&format!("STR {} {}", dst, val_reg));
+this.line(&format!("SET {} {}", dst, val_reg));
+});
+}
+Expr::Binary { op, left, right } => {
+self.gen_expr(left, dst);
+self.with_temp(|this, rhs| {
+this.gen_expr(right, rhs);
+match op {
+TokenKind::Plus   => this.line(&format!("SUM {} {} {}", dst, dst, rhs)),
+TokenKind::Minus  => this.line(&format!("DIF {} {} {}", dst, dst, rhs)),
+TokenKind::AndAnd | TokenKind::Amp  => this.line(&format!("AND {} {} {}", dst, dst, rhs)),
+TokenKind::OrOr   | TokenKind::Pipe => this.line(&format!("OOR {} {} {}", dst, dst, rhs)),
+TokenKind::Caret  => this.line(&format!("XOR {} {} {}", dst, dst, rhs)),
+TokenKind::Star   => {
+let loop_lbl = this.new_label("mul_loop");
+let skip_lbl = this.new_label("mul_skip");
+let done_lbl = this.new_label("mul_done");
+this.with_temp(|this, acc| {
+this.with_temp(|this, mask| {
+this.line(&format!("SET {} @Z", acc));
+this.line(&format!("SET {} 1", mask));
+this.label(&loop_lbl);
+this.line(&format!("JIQ {} {} @Z", done_lbl, rhs));
+this.with_temp(|this, tmp| {
+this.line(&format!("AND {} {} {}", tmp, rhs, mask));
+this.line(&format!("JIQ {} {} @Z", skip_lbl, tmp));
+});
+this.line(&format!("SUM {} {} {}", acc, acc, dst));
+this.label(&skip_lbl);
+this.line(&format!("SFT {} {} @Z", dst, dst));
+this.line(&format!("SFT {} {} {}", rhs, rhs, mask));
+this.line(&format!("SET @PC {}", loop_lbl));
+this.label(&done_lbl);
+this.line(&format!("SET {} {}", dst, acc));
+});
+});
+}
+TokenKind::Lt => this.gen_cmp(dst, rhs, "JLT", dst, rhs, true),
+TokenKind::Gt => this.gen_cmp(dst, rhs, "JLT", rhs, dst, true),
+TokenKind::Eq => this.gen_cmp(dst, rhs, "JIQ", dst, rhs, true),
+TokenKind::Ne => this.gen_cmp(dst, rhs, "JIQ", dst, rhs, false),
+_ => panic!("Operator not implemented yet: {:?}", op),
+}
+});
+}
+Expr::Call { callee, args } => {
+let Expr::Ident(fn_name) = callee.as_ref() else {
+panic!("Only direct function calls supported");
+};
+// Save any live registers currently in use by outer expressions
+let saved_count = self.reg_depth;
+for i in 0..saved_count {
+self.push(REGS[i]);
+}
+for arg in args {
+self.gen_expr(arg, "@A");
+self.push("@A");
+}
+let ret_lbl = self.new_label("call_ret");
+self.line(&format!("SET @A {}", ret_lbl));
+self.push("@A");
+self.line(&format!("SET @PC {}", fn_name));
+self.label(&ret_lbl);
+if !args.is_empty() {
+self.line(&format!("DIF @SP @SP {}", args.len()));
+}
+// Restore live registers in reverse order
+for i in (0..saved_count).rev() {
+self.pop(REGS[i]);
+}
+if dst != "@A" {
+self.line(&format!("SET {} @A", dst));
+}
+}
+_ => panic!("Expression not implemented yet: {:?}", expr),
+}
+if bumped {
+self.reg_depth -= 1;
+}
+}
+fn gen_cmp(&mut self, dst: &str, _rhs: &str, op: &str, a: &str, b: &str, true_on_jump: bool) {
+let t = self.new_label("cmp_t");
+let done = self.new_label("cmp_done");
+self.line(&format!("{} {} {} {}", op, t, a, b));
+self.line(&format!("SET {} {}", dst, if true_on_jump { "@Z" } else { "1" }));
+self.line(&format!("SET @PC {}", done));
+self.label(&t);
+self.line(&format!("SET {} {}", dst, if true_on_jump { "1" } else { "@Z" }));
+self.label(&done);
+}
+}

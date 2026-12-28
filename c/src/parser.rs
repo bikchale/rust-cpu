@@ -8,6 +8,7 @@ pub enum Type {
     Float,
     Double,
     Pointer(Box<Type>),
+    Array(Box<Type>, usize),
 }
 
 #[derive(Debug, Clone)]
@@ -273,8 +274,20 @@ impl Parser {
     }
 
     fn parse_var_decl(&mut self) -> Result<Stmt, String> {
-        let ty = self.parse_type()?;
+        let mut ty = self.parse_type()?;
         let name = self.expect_ident()?;
+
+        // Parse optional `[size]` for stack arrays like `int palette_bar[4];`
+        if *self.peek() == TokenKind::LBracket {
+            self.next(); // consume '['
+            let tok = self.next();
+            let TokenKind::IntLit(len) = tok.kind else {
+                return Err(format!("Line {}: expected integer array size, found {:?}", tok.line, tok.kind));
+            };
+            self.expect(TokenKind::RBracket)?;
+            ty = Type::Array(Box::new(ty), len as usize);
+        }
+
         let init = if *self.peek() == TokenKind::Assign {
             self.next();
             Some(self.parse_expr()?)
@@ -284,6 +297,7 @@ impl Parser {
         self.expect(TokenKind::Semi)?;
         Ok(Stmt::VarDecl { ty, name, init })
     }
+
 
     pub fn new(tokens: Vec<Token>) -> Self {
         Self { tokens, pos: 0 }
