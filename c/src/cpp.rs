@@ -4,7 +4,7 @@ use std::path::Path;
 
 pub fn process_file<P: AsRef<Path>>(path: P) -> String {
     let mut macros = HashMap::new();
-    run(path.as_ref(), &mut macros).trim_start().trim_end().to_string()
+    run(path.as_ref(), &mut macros)
 }
 
 fn run(path: &Path, macros: &mut HashMap<String, String>) -> String {
