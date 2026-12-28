@@ -330,7 +330,7 @@ impl Parser {
             op @ (TokenKind::Minus | TokenKind::Plus | TokenKind::Bang
 
                 | TokenKind::Tilde | TokenKind::Star | TokenKind::Amp) => {
-                let rhs = self.expr_bp(13)?; // High binding power for unary prefix
+                let rhs = self.expr_bp(23)?; // High binding power for unary prefix
                 Expr::Unary { op, expr: Box::new(rhs) }
             }
 
