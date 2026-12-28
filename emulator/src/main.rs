@@ -29,7 +29,7 @@ fn get_colour(id: u16) -> Color {
 
 fn main() -> std::io::Result<()> {
   // clock speed in hertz
-  const CLOCK_SPEED: u64 = 100;
+  const CLOCK_SPEED: u64 = 10000;
   const KEYS: [KeyboardKey; 10] = [
     KeyboardKey::KEY_W,
     KeyboardKey::KEY_A,
