@@ -300,24 +300,23 @@ impl Codegen {
         self.line(&format!("SET {} {}", dst, *c as u16));
       }
 
-Expr::String(s) => {
-    // Place string data in static RAM starting at 0xF000 (61440), well below stack (0xFE00)
-    let base_addr = self.next_static_addr;
-    self.with_temp(|this, ptr_reg| {
-        this.with_temp(|this, ch_reg| {
+      Expr::String(s) => {
+        // Place string data in static RAM starting at 0xF000 (61440), well below stack (0xFE00)
+        let base_addr = self.next_static_addr;
+        self.with_temp(|this, ptr_reg| {
+          this.with_temp(|this, ch_reg| {
             this.line(&format!("SET {} {}", ptr_reg, base_addr));
             for ch in s.chars() {
-                this.line(&format!("SET {} {}", ch_reg, ch as u16));
-                this.line(&format!("STR {} {}", ptr_reg, ch_reg));
-                this.line(&format!("SUM {} {} 1", ptr_reg, ptr_reg));
+              this.line(&format!("SET {} {}", ch_reg, ch as u16));
+              this.line(&format!("STR {} {}", ptr_reg, ch_reg));
+              this.line(&format!("SUM {} {} 1", ptr_reg, ptr_reg));
             }
             this.line(&format!("STR {} @Z", ptr_reg)); // Null terminator '\0'
+          });
         });
-    });
-    self.next_static_addr += (s.chars().count() as u16) + 1;
-    self.line(&format!("SET {} {}", dst, base_addr));
-}
-
+        self.next_static_addr += (s.chars().count() as u16) + 1;
+        self.line(&format!("SET {} {}", dst, base_addr));
+      }
 
       Expr::Ident(name) => {
         let is_array = self

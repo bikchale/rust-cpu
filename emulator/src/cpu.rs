@@ -109,4 +109,3 @@ impl Cpu {
     true
   }
 }
-

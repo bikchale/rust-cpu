@@ -42,99 +42,122 @@ fn main() {
         for _ in 0..ws_len {
           compiled.push_str("00000000\n");
         }
-      },
+      }
 
       parsing::Instr::NOP => compiled.push_str("00000000\n"),
       parsing::Instr::HLT => compiled.push_str("F0000000\n"),
 
       parsing::Instr::SUM(rd, rs1, rs2) => {
-        if let Some(op) = Data_loc::get_opcode(rs1).or(Data_loc::get_opcode(rs2)).or(Data_loc::get_opcode(rd)) {
+        if let Some(op) = Data_loc::get_opcode(rs1)
+          .or(Data_loc::get_opcode(rs2))
+          .or(Data_loc::get_opcode(rd))
+        {
           compiled.push_str(&format!("1{}{}{}{:04X}\n", bdl(rd), bdl(rs1), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("1{}{}{}0000\n", bdl(rd), bdl(rs1), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::DIF(rd, rs1, rs2) => {
-        if let Some(op) = Data_loc::get_opcode(rs1).or(Data_loc::get_opcode(rs2)).or(Data_loc::get_opcode(rd)) {
+        if let Some(op) = Data_loc::get_opcode(rs1)
+          .or(Data_loc::get_opcode(rs2))
+          .or(Data_loc::get_opcode(rd))
+        {
           compiled.push_str(&format!("2{}{}{}{:04X}\n", bdl(rd), bdl(rs1), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("2{}{}{}0000\n", bdl(rd), bdl(rs1), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::NOT(rd, rs2) => {
         if let Some(op) = Data_loc::get_opcode(rs2).or(Data_loc::get_opcode(rd)) {
           compiled.push_str(&format!("3{}0{}{:04X}\n", bdl(rd), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("3{}0{}0000\n", bdl(rd), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::SFT(rd, rs1, rs2) => {
-        if let Some(op) = Data_loc::get_opcode(rs1).or(Data_loc::get_opcode(rs2)).or(Data_loc::get_opcode(rd)) {
+        if let Some(op) = Data_loc::get_opcode(rs1)
+          .or(Data_loc::get_opcode(rs2))
+          .or(Data_loc::get_opcode(rd))
+        {
           compiled.push_str(&format!("4{}{}{}{:04X}\n", bdl(rd), bdl(rs1), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("4{}{}{}0000\n", bdl(rd), bdl(rs1), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::XOR(rd, rs1, rs2) => {
-        if let Some(op) = Data_loc::get_opcode(rs1).or(Data_loc::get_opcode(rs2)).or(Data_loc::get_opcode(rd)) {
+        if let Some(op) = Data_loc::get_opcode(rs1)
+          .or(Data_loc::get_opcode(rs2))
+          .or(Data_loc::get_opcode(rd))
+        {
           compiled.push_str(&format!("5{}{}{}{:04X}\n", bdl(rd), bdl(rs1), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("5{}{}{}0000\n", bdl(rd), bdl(rs1), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::AND(rd, rs1, rs2) => {
-        if let Some(op) = Data_loc::get_opcode(rs1).or(Data_loc::get_opcode(rs2)).or(Data_loc::get_opcode(rd)) {
+        if let Some(op) = Data_loc::get_opcode(rs1)
+          .or(Data_loc::get_opcode(rs2))
+          .or(Data_loc::get_opcode(rd))
+        {
           compiled.push_str(&format!("6{}{}{}{:04X}\n", bdl(rd), bdl(rs1), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("6{}{}{}0000\n", bdl(rd), bdl(rs1), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::OOR(rd, rs1, rs2) => {
-        if let Some(op) = Data_loc::get_opcode(rs1).or(Data_loc::get_opcode(rs2)).or(Data_loc::get_opcode(rd)) {
+        if let Some(op) = Data_loc::get_opcode(rs1)
+          .or(Data_loc::get_opcode(rs2))
+          .or(Data_loc::get_opcode(rd))
+        {
           compiled.push_str(&format!("7{}{}{}{:04X}\n", bdl(rd), bdl(rs1), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("7{}{}{}0000\n", bdl(rd), bdl(rs1), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::LDR(rd, rs2) => {
         if let Some(op) = Data_loc::get_opcode(rs2).or(Data_loc::get_opcode(rd)) {
           compiled.push_str(&format!("8{}0{}{:04X}\n", bdl(rd), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("8{}0{}0000\n", bdl(rd), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::STR(rd, rs2) => {
         if let Some(op) = Data_loc::get_opcode(rs2).or(Data_loc::get_opcode(rd)) {
           compiled.push_str(&format!("9{}0{}{:04X}\n", bdl(rd), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("9{}0{}0000\n", bdl(rd), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::JIQ(rd, rs1, rs2) => {
-        if let Some(op) = Data_loc::get_opcode(rs1).or(Data_loc::get_opcode(rs2)).or(Data_loc::get_opcode(rd)) {
+        if let Some(op) = Data_loc::get_opcode(rs1)
+          .or(Data_loc::get_opcode(rs2))
+          .or(Data_loc::get_opcode(rd))
+        {
           compiled.push_str(&format!("A{}{}{}{:04X}\n", bdl(rd), bdl(rs1), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("A{}{}{}0000\n", bdl(rd), bdl(rs1), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::JLT(rd, rs1, rs2) => {
-        if let Some(op) = Data_loc::get_opcode(rs1).or(Data_loc::get_opcode(rs2)).or(Data_loc::get_opcode(rd)) {
+        if let Some(op) = Data_loc::get_opcode(rs1)
+          .or(Data_loc::get_opcode(rs2))
+          .or(Data_loc::get_opcode(rd))
+        {
           compiled.push_str(&format!("B{}{}{}{:04X}\n", bdl(rd), bdl(rs1), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("B{}{}{}0000\n", bdl(rd), bdl(rs1), bdl(rs2)));
         }
-      },
+      }
       parsing::Instr::SET(rd, rs2) => {
         if let Some(op) = Data_loc::get_opcode(rs2).or(Data_loc::get_opcode(rd)) {
           compiled.push_str(&format!("C{}0{}{:04X}\n", bdl(rd), bdl(rs2), op));
         } else {
           compiled.push_str(&format!("C{}0{}0000\n", bdl(rd), bdl(rs2)));
         }
-      },
+      }
     };
   }
 
   compiled.pop();
   println!("{}", compiled);
 }
-

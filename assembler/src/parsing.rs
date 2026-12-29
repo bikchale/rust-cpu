@@ -120,18 +120,34 @@ pub fn tokenize(filepath: &str) -> Vec<Instr> {
       match tokens.as_slice() {
         ["NOP", ..] => instrs_vec.push(Instr::NOP),
         ["HLT", ..] => instrs_vec.push(Instr::HLT),
-        ["SUM", rd, rs1, rs2] => instrs_vec.push(Instr::SUM(parse_u16(rd), parse_u16(rs1), parse_u16(rs2))),
-        ["DIF", rd, rs1, rs2] => instrs_vec.push(Instr::DIF(parse_u16(rd), parse_u16(rs1), parse_u16(rs2))),
-        ["NOT", rd, rs2]      => instrs_vec.push(Instr::NOT(parse_u16(rd), parse_u16(rs2))),
-        ["SFT", rd, rs1, rs2] => instrs_vec.push(Instr::SFT(parse_u16(rd), parse_u16(rs1), parse_u16(rs2))),
-        ["XOR", rd, rs1, rs2] => instrs_vec.push(Instr::XOR(parse_u16(rd), parse_u16(rs1), parse_u16(rs2))),
-        ["AND", rd, rs1, rs2] => instrs_vec.push(Instr::AND(parse_u16(rd), parse_u16(rs1), parse_u16(rs2))),
-        ["OOR", rd, rs1, rs2] => instrs_vec.push(Instr::OOR(parse_u16(rd), parse_u16(rs1), parse_u16(rs2))),
-        ["LDR", rd, rs2]      => instrs_vec.push(Instr::LDR(parse_u16(rd), parse_u16(rs2))),
-        ["STR", rd, rs2]      => instrs_vec.push(Instr::STR(parse_u16(rd), parse_u16(rs2))),
-        ["JIQ", rd, rs1, rs2] => instrs_vec.push(Instr::JIQ(parse_u16(rd), parse_u16(rs1), parse_u16(rs2))),
-        ["JLT", rd, rs1, rs2] => instrs_vec.push(Instr::JLT(parse_u16(rd), parse_u16(rs1), parse_u16(rs2))),
-        ["SET", rd, rs2]      => instrs_vec.push(Instr::SET(parse_u16(rd), parse_u16(rs2))),
+        ["SUM", rd, rs1, rs2] => {
+          instrs_vec.push(Instr::SUM(parse_u16(rd), parse_u16(rs1), parse_u16(rs2)))
+        }
+        ["DIF", rd, rs1, rs2] => {
+          instrs_vec.push(Instr::DIF(parse_u16(rd), parse_u16(rs1), parse_u16(rs2)))
+        }
+        ["NOT", rd, rs2] => instrs_vec.push(Instr::NOT(parse_u16(rd), parse_u16(rs2))),
+        ["SFT", rd, rs1, rs2] => {
+          instrs_vec.push(Instr::SFT(parse_u16(rd), parse_u16(rs1), parse_u16(rs2)))
+        }
+        ["XOR", rd, rs1, rs2] => {
+          instrs_vec.push(Instr::XOR(parse_u16(rd), parse_u16(rs1), parse_u16(rs2)))
+        }
+        ["AND", rd, rs1, rs2] => {
+          instrs_vec.push(Instr::AND(parse_u16(rd), parse_u16(rs1), parse_u16(rs2)))
+        }
+        ["OOR", rd, rs1, rs2] => {
+          instrs_vec.push(Instr::OOR(parse_u16(rd), parse_u16(rs1), parse_u16(rs2)))
+        }
+        ["LDR", rd, rs2] => instrs_vec.push(Instr::LDR(parse_u16(rd), parse_u16(rs2))),
+        ["STR", rd, rs2] => instrs_vec.push(Instr::STR(parse_u16(rd), parse_u16(rs2))),
+        ["JIQ", rd, rs1, rs2] => {
+          instrs_vec.push(Instr::JIQ(parse_u16(rd), parse_u16(rs1), parse_u16(rs2)))
+        }
+        ["JLT", rd, rs1, rs2] => {
+          instrs_vec.push(Instr::JLT(parse_u16(rd), parse_u16(rs1), parse_u16(rs2)))
+        }
+        ["SET", rd, rs2] => instrs_vec.push(Instr::SET(parse_u16(rd), parse_u16(rs2))),
         _ => panic!("Invalid or unsupported instruction: {}", clean_line),
       }
     }
@@ -180,18 +196,17 @@ fn resolve_labels(instrs: Vec<Instr>) -> Vec<Instr> {
       Instr::Label(_) => None,
       Instr::SUM(a, b, c) => Some(Instr::SUM(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
       Instr::DIF(a, b, c) => Some(Instr::DIF(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
-      Instr::NOT(a, b)    => Some(Instr::NOT(resolve_loc(a), resolve_loc(b))),
+      Instr::NOT(a, b) => Some(Instr::NOT(resolve_loc(a), resolve_loc(b))),
       Instr::SFT(a, b, c) => Some(Instr::SFT(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
       Instr::XOR(a, b, c) => Some(Instr::XOR(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
       Instr::AND(a, b, c) => Some(Instr::AND(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
       Instr::OOR(a, b, c) => Some(Instr::OOR(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
-      Instr::LDR(a, b)    => Some(Instr::LDR(resolve_loc(a), resolve_loc(b))),
-      Instr::STR(a, b)    => Some(Instr::STR(resolve_loc(a), resolve_loc(b))),
+      Instr::LDR(a, b) => Some(Instr::LDR(resolve_loc(a), resolve_loc(b))),
+      Instr::STR(a, b) => Some(Instr::STR(resolve_loc(a), resolve_loc(b))),
       Instr::JIQ(a, b, c) => Some(Instr::JIQ(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
       Instr::JLT(a, b, c) => Some(Instr::JLT(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
-      Instr::SET(a, b)    => Some(Instr::SET(resolve_loc(a), resolve_loc(b))),
-      other               => Some(other),
+      Instr::SET(a, b) => Some(Instr::SET(resolve_loc(a), resolve_loc(b))),
+      other => Some(other),
     })
     .collect()
 }
-
