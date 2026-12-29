@@ -1,4 +1,4 @@
-#include "screen.c"
+#include "stdio.c"
 
 int main() {
   VRAM[8] = ORANGE + (ORANGE << 4);

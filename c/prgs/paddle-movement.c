@@ -1,4 +1,4 @@
-#include "screen.c"
+#include "stdio.c"
 #define OUT0 8
 #define OUT1 9
 #define IN0 0
@@ -18,14 +18,13 @@ int main() {
       player_y = player_y - 8;
       VRAM[player_y] = WHITE << 12;
 
-      *IN0 = 0;
     } else if (*IN0 == 3) {
       VRAM[player_y] = BLACK << 12;
       player_y = player_y + 8;
       VRAM[player_y + 24] = WHITE << 12;
-      *IN0 = 0;
     }
 
+    *IN0 = 0;
     *OUT0 = *(&player_y + 0);
     *OUT1 = *IN0;
   }
