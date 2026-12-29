@@ -59,25 +59,17 @@ F | Instruction Operand
 ## Memory Allocation
 Address|Purpose
 -|-
+Address|Purpose
+-|-
 0x0000          | 1 16-bit input (Primary key)
 0x0001          | 1 16-bit input (Secondary key)
-0x0002          | <empty>
-0x0003          | <empty>
-0x0004          | <empty>
-0x0005          | <empty>
-0x0006          | <empty>
-0x0007          | <empty>
-0x0008          | 1 16-bit output
-0x0009          | 1 16-bit output
-0x000A          | 1 16-bit output
-0x000B          | 1 16-bit output
-0x000C          | 1 16-bit output
-0x000D          | 1 16-bit output
-0x000E          | 1 16-bit output
-0x000F          | 1 16-bit output
-0x0010 - 0xFDFF | Free space
-0xFE00 - 0xFEFF | Stack Pointer
+0x0002 - 0x0007 | <empty>
+0x0008 - 0x000F | 8 16-bit outputs
+0x0010 - 0xEFFF | Program code & free space
+0xF000 - 0xFDFF | C static data / string literals (3,584 words)
+0xFE00 - 0xFEFF | Stack (256 words)
 0xFF00 - 0xFFFF | VRAM (16 colour 32x32 display)
+
 ## Key Inputs
 Hex|Binary|Key
 -|-|-
