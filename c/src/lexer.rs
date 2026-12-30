@@ -4,7 +4,7 @@
 pub enum TokenKind {
   // Identifiers & Literals
   Ident(String),
-  IntLit(i64),
+  IntLit(u16),
   FloatLit(f64),
   StringLit(String),
   CharLit(char),
@@ -146,7 +146,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
         while i < bytes.len() && bytes[i].is_ascii_hexdigit() {
           i += 1;
         }
-        let val = i64::from_str_radix(&src[start + 2..i], 16)
+        let val = u16::from_str_radix(&src[start + 2..i], 16)
           .map_err(|e| format!("Line {}: invalid hex literal: {}", line, e))?;
         tokens.push(Token {
           kind: TokenKind::IntLit(val),
@@ -173,7 +173,7 @@ pub fn tokenize(src: &str) -> Result<Vec<Token>, String> {
             line,
           });
         } else {
-          let val: i64 = num_str
+          let val: u16 = num_str
             .parse()
             .map_err(|e| format!("Line {}: invalid int: {}", line, e))?;
           tokens.push(Token {

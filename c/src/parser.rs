@@ -57,7 +57,7 @@ pub struct Function {
 
 #[derive(Debug, Clone)]
 pub enum Expr {
-  Int(i64),
+  Int(u16),
   Float(f64),
   String(String),
   Char(char),

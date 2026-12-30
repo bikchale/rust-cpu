@@ -63,9 +63,9 @@ Address|Purpose
 0x0001          | 1 16-bit input (Secondary key)
 0x0002 - 0x0007 | \<empty>
 0x0008 - 0x000F | 8 16-bit outputs
-0x0010 - 0xEFFF | Program code & free space
-0xF000 - 0xFDFF | C static data / string literals (3,584 words)
-0xFE00 - 0xFEFF | Stack (256 words)
+0x0010 - 0xE0FF | Program code & free space
+0xE100 - 0xEEFF | C static data / string literals (3,584 words)
+0xEF00 - 0xFEFF | Stack (4096 words)
 0xFF00 - 0xFFFF | VRAM (16 colour 32x32 display)
 ## Key Inputs
 Hex|Binary|Key
@@ -114,13 +114,7 @@ F | 1111 | #FFCCAA
 
 ### Supported Actions
 
--  Functions (`main` entry point)
--   Variable & Stack Array Declarations (`int x = 1;`, `int arr[4];`)
--   Expressions (arithmetic, bitwise, logical, comparisons, assignments)
--   Pointers & Indexing (`*ptr`, `&var`, `arr[i]`, `ptr[i]`)
--   String & Character Literals (`"Hello"`, `'A'`, `'\0'`)
 -   If / Else Statements
--   While & For Loops
 -   Block Statements
 -   Return
 
@@ -129,20 +123,12 @@ F | 1111 | #FFCCAA
 Name|Description
 -|-
 **`int`**| 16-bit unsigned integer
-**`int*`**|Pointer to a 16-bit memory address (supports MMIO addresses like `0xFF00`)
 **`char`**|16-bit character code point
-**`char*`**|Pointer to a 16-bit character or null-terminated string
-**`T[N]`**|Fixed-size stack-allocated array of `N` words (decays to `T*` in expressions and function calls)
 
 ### Operators
 Category|Operators|Notes
 -|-|-
-**Arithmetic**|`+`, `-`, `*`|`/` and `%` are not yet implemented; `*` uses software shift-and-add
-**Bitwise**|`&`, `|`, `^`, `~`, `<<`, `>>`|Shifts map to single-bit `SFT` instructions
-**Logical**|`&&`, `||`, `!`|Evaluates to `1` (true) or `0` (false)
-**Comparison**|`==`, `!=`, `<`, `>`|`<=` and `>=` are not yet implemented
-**Pointer & Memory**|`&` (address-of), `*` (dereference), `[]` (index)|Offsets scale by 1 word (16 bits)
-**Assignment**|`=`|Supports variables, `*ptr`, and `arr[i]`
+**Comparison**|`<`|`==`, `!=`, `>`, `<=` and `>=` are not yet implemented
 
 ### Memory & Calling Notes
 -   **Word Addressing:** All types and pointer offsets are measured in **16-bit words** (e.g., `ptr + 1` advances by 1 address, not 1 byte).
