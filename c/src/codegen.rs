@@ -1,4 +1,4 @@
-use crate::lexer::TokenKind;
+use crate::lexer::TokenKind::{self, Ident};
 use crate::parser::{Expr, Function, Stmt, Type};
 use std::collections::HashMap;
 use std::fmt::format;
@@ -12,6 +12,10 @@ pub struct Codegen {
   out: String,
   // to make unique labels
   label_id: usize,
+  // scopes variables
+  scopes: Vec<HashMap<String, usize>>,
+  // tracks next free slot above @L
+  next_offset: usize,
 }
 
 impl Codegen {
@@ -19,6 +23,8 @@ impl Codegen {
     Self {
       out: String::new(),
       label_id: 0,
+      scopes: Vec::new(),
+      next_offset: 0,
     }
   }
 
@@ -49,6 +55,16 @@ impl Codegen {
     self.line(&format!("LDR {} @SP", reg));
   }
 
+  /// resolves variables
+  fn resolve_var(&self, name: &str) -> usize {
+    for scope in self.scopes.iter().rev() {
+      if let Some(&offset) = scope.get(name) {
+        return offset;
+      }
+    }
+    panic!("Undefined variable: {}", name);
+  }
+
 
   pub fn generate(mut self, funcs: &[Function]) -> String {
     self.out.push_str(".org 16\n");
@@ -74,6 +90,9 @@ impl Codegen {
   }
 
   fn gen_function(&mut self, func: &Function) {
+    self.next_offset = 0;
+    self.scopes.clear();
+    self.scopes.push(HashMap::new()); // fn scope
     self.label(&func.name); // create new label
     self.push("@L"); // save old fn pointer to stack
     self.line("SET @L @SP"); // set frame pointer to next stack val
@@ -81,6 +100,8 @@ impl Codegen {
     for stmt in &func.body {
       self.gen_stmt(stmt, &func.name);
     }
+
+    self.scopes.pop();
 
     self.label(&format!("_epilogue_{}", func.name));
     self.line("SET @SP @L"); // wipe local vars
@@ -125,9 +146,32 @@ impl Codegen {
       }
 
       Stmt::Block(stmts) => {
+        self.scopes.push(HashMap::new());
         for stmt in stmts {
           self.gen_stmt(stmt, fn_name);
         }
+        self.scopes.pop();
+      }
+
+      Stmt::VarDecl { ty, name, init } => {
+        let offset = self.next_offset;
+        self.next_offset += 1;
+        self.scopes
+          .last_mut()
+          .expect("No active scope")
+          .insert(name.clone(), offset);
+
+        if let Some(expr) = init {
+          // generate expression
+          self.gen_expr(expr);
+        } else {
+          // reserve the address
+          self.line("SUM @SP @SP 1");
+        }
+      }
+
+      Stmt::Expr(expr) => {
+        self.gen_expr(expr);
       }
 
       _ => todo!("Statement not implemented yet: {:?}", stmt),
@@ -145,14 +189,36 @@ impl Codegen {
         self.push("@A");
       }
 
+      Expr::Ident(s) => {
+        let offset = self.resolve_var(s);
+        self.line(&format!("SUM @B @L {}", offset)); // @B = address
+        self.line("LDR @A @B");                      // @A = value
+        self.push("@A");
+      }
+
       // binary expressions
       Expr::Binary { op, left, right } => {
+        if let TokenKind::Assign = op {
+          // only eval right side
+          self.gen_expr(right);
+          self.pop("@B"); // new value
+
+          if let Expr::Ident(var) = &**left {
+            let offset = self.resolve_var(var);
+            self.line(&format!("SUM @A @L {}", offset)); // @A = addr
+            self.line("STR @A @B"); // store @B at addr
+            self.push("@B"); // push new value
+          } else {
+            panic!("Invalid assignment target: {:#?}", left);
+          }
+          return;
+        }
+
         self.gen_expr(left);
         self.gen_expr(right);
         self.pop("@B");
         self.pop("@A");
 
-        // check actual expression
         match op {
           TokenKind::Lt => {
             self.gen_cmp(TokenKind::Lt);
