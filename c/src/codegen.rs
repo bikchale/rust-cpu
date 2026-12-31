@@ -93,6 +93,33 @@ impl Codegen {
     self.out
   }
 
+  fn gen_addr(&mut self, expr: &Expr) {
+    match expr {
+      Expr::Ident(name) => {
+        let offset = self.resolve_var(name);
+        self.line(&format!("SUM @A @L {}", offset));
+        self.push("@A");
+      } 
+
+      Expr::Unary { op: TokenKind::Star, expr: inner } => {
+        self.gen_expr(inner); // because *(&ptr) == ptr
+      }
+
+      Expr::Index { target, index } => {
+        self.gen_expr(target);
+        self.gen_expr(index); // eval both sides
+
+        self.pop("@B"); // index
+        self.pop("@A"); // base
+
+        self.line("SUM @A @A @B");
+        self.push("@A");
+      }
+
+      _ => panic!("Cannot take address of expression: {:#?}", expr)
+    }
+  }
+
   fn gen_function(&mut self, func: &Function) {
     self.next_offset = 0;
     self.scopes.clear();
@@ -213,6 +240,7 @@ impl Codegen {
         self.line(&format!("SET @PC {}", while_start));
         self.label(&while_end);
         self.break_labels.pop();
+        self.continue_labels.pop();
       }
 
       Stmt::Expr(expr) => {
@@ -244,20 +272,15 @@ impl Codegen {
       // binary expressions
       Expr::Binary { op, left, right } => {
         if let TokenKind::Assign = op {
-          // only eval right side
-          self.gen_expr(right);
-          self.pop("@B"); // new value
-
-          if let Expr::Ident(var) = &**left {
-            let offset = self.resolve_var(var);
-            self.line(&format!("SUM @A @L {}", offset)); // @A = addr
-            self.line("STR @A @B"); // store @B at addr
-            self.push("@B"); // push new value
-          } else {
-            panic!("Invalid assignment target: {:#?}", left);
-          }
+          self.gen_expr(right); // get value of right
+          self.gen_addr(left);  // get ram address of left
+          self.pop("@A");       // @A = destination address
+          self.pop("@B");       // @B = value to store
+          self.line("STR @A @B");
+          self.push("@B");      // assignment evaluates to the assigned value
           return;
         }
+
 
         self.gen_expr(left);
         self.gen_expr(right);
@@ -277,6 +300,30 @@ impl Codegen {
           }
           _ => todo!("Operation not implemented yet: {:#?}", op),
         }
+      }
+
+      // unary
+      Expr::Unary { op, expr } => match op {
+        TokenKind::Amp => {
+          self.gen_addr(expr);
+        }
+
+        TokenKind::Star => {
+          self.gen_expr(expr);
+          self.pop("@B"); // address
+          self.line("LDR @A @B"); // put value from ram[@B] => @A
+          self.push("@A");
+        }
+
+        _ => todo!("Unary op: {:?}", op),
+      }
+
+      Expr::Index { target, index } => {
+        self.gen_addr(expr); // target + index
+        self.pop("@B"); // put addr into @B
+        self.line("LDR @A @B");
+        self.push("@A");
+
       }
       _ => todo!("Expression not implemented yet: {:?}", expr),
     }
