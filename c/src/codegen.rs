@@ -170,6 +170,19 @@ impl Codegen {
         }
       }
 
+      Stmt::While { cond, body } => {
+        let while_start = self.new_label("while_start");
+        let while_end = self.new_label("while_end");
+        self.label(&while_start);
+        self.gen_expr(cond);
+        self.pop("@A"); // put condition value into @A
+        //self.label(&while_true);
+        self.line(&format!("JIQ {} @A @Z", while_end));
+        self.gen_stmt(body, fn_name);
+        self.line(&format!("SET @PC {}", while_start));
+        self.label(&while_end);
+      }
+
       Stmt::Expr(expr) => {
         self.gen_expr(expr);
       }
@@ -222,6 +235,10 @@ impl Codegen {
         match op {
           TokenKind::Lt => {
             self.gen_cmp(TokenKind::Lt);
+          }
+          TokenKind::Plus => {
+            self.line("SUM @A @A @B");
+            self.push("@A");
           }
           _ => todo!("Operation not implemented yet: {:#?}", op),
         }
