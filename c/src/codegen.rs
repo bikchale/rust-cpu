@@ -16,6 +16,9 @@ pub struct Codegen {
   scopes: Vec<HashMap<String, usize>>,
   // tracks next free slot above @L
   next_offset: usize,
+  // tracks active loop labels
+  break_labels: Vec<String>,
+  continue_labels: Vec<String>,
 }
 
 impl Codegen {
@@ -25,6 +28,8 @@ impl Codegen {
       label_id: 0,
       scopes: Vec::new(),
       next_offset: 0,
+      break_labels: Vec::new(),
+      continue_labels: Vec::new(),
     }
   }
 
@@ -92,6 +97,8 @@ impl Codegen {
     self.next_offset = 0;
     self.scopes.clear();
     self.scopes.push(HashMap::new()); // fn scope
+    self.break_labels.clear();
+    self.continue_labels.clear();
     self.label(&func.name); // create new label
     self.push("@L"); // save old fn pointer to stack
     self.line("SET @L @SP"); // set frame pointer to next stack val
@@ -119,6 +126,22 @@ impl Codegen {
         }
         // move to end of function
         self.line(&format!("SET @PC _epilogue_{}", fn_name));
+      }
+
+      Stmt::Break => {
+        let target = self
+          .break_labels
+          .last()
+          .expect("Break used outside of loop");
+        self.line(&format!("SET @PC {}", target));
+      }
+
+      Stmt::Continue => {
+        let target = self
+          .continue_labels
+          .last()
+          .expect("Continue used outside of loop");
+        self.line(&format!("SET @PC {}", target));
       }
 
       Stmt::If {
@@ -178,6 +201,9 @@ impl Codegen {
       Stmt::While { cond, body } => {
         let while_start = self.new_label("while_start");
         let while_end = self.new_label("while_end");
+
+        self.break_labels.push(while_end.clone());
+        self.continue_labels.push(while_start.clone());
         self.label(&while_start);
         self.gen_expr(cond);
         self.pop("@A"); // put condition value into @A
@@ -186,6 +212,7 @@ impl Codegen {
         self.gen_stmt(body, fn_name);
         self.line(&format!("SET @PC {}", while_start));
         self.label(&while_end);
+        self.break_labels.pop();
       }
 
       Stmt::Expr(expr) => {
@@ -241,6 +268,9 @@ impl Codegen {
           TokenKind::Lt => {
             self.gen_cmp(TokenKind::Lt);
           }
+          TokenKind::Gt => {
+            self.gen_cmp(TokenKind::Gt);
+          }
           TokenKind::Plus => {
             self.line("SUM @A @A @B");
             self.push("@A");
@@ -258,6 +288,18 @@ impl Codegen {
         let true_label = self.new_label("less_than");
         let end_label = self.new_label("end_cmp");
         self.line(&format!("JLT {} @A @B", true_label));
+        self.line("SET @A 0"); // push 0 to stack for expr
+        self.line(&format!("SET @PC {}", end_label));
+
+        self.label(&true_label);
+        self.line("SET @A 1"); // push 1 to stack for expr
+        self.label(&end_label);
+        self.push("@A");
+      }
+      TokenKind::Gt => {
+        let true_label = self.new_label("less_than");
+        let end_label = self.new_label("end_cmp");
+        self.line(&format!("JLT {} @B @A", true_label));
         self.line("SET @A 0"); // push 0 to stack for expr
         self.line(&format!("SET @PC {}", end_label));
 
