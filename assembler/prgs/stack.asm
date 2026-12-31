@@ -1,0 +1,6 @@
+.org 16
+SET @A 1
+PSH @A
+POP @B
+STR 8 @B
+HLT

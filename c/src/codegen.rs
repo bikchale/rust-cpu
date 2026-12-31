@@ -45,14 +45,14 @@ impl Codegen {
 
   /// pushes value of specified register onto the stack
   fn push(&mut self, reg: &str) {
-    self.line(&format!("STR @SP {}", reg));
-    self.line("SUM @SP @SP 1");
+    self.line(&format!("PSH {}", reg));
+    //self.line("SUM @SP @SP 1");
   }
 
   /// pops & puts value into specified register
   fn pop(&mut self, reg: &str) {
-    self.line("DIF @SP @SP 1");
-    self.line(&format!("LDR {} @SP", reg));
+    self.line(&format!("POP {}", reg));
+    //self.line(&format!("LDR {} @SP", reg));
   }
 
   /// resolves variables
@@ -65,11 +65,10 @@ impl Codegen {
     panic!("Undefined variable: {}", name);
   }
 
-
   pub fn generate(mut self, funcs: &[Function]) -> String {
     self.out.push_str(".org 16\n");
     self.line("SET @SP 61184"); // inits stack pointer
-    self.line("SET @L 61184");  // inits frame pointer
+    self.line("SET @L 61184"); // inits frame pointer
 
     // pushes program end to stack so program can end
     self.line("SET @A _program_end");
@@ -122,19 +121,24 @@ impl Codegen {
         self.line(&format!("SET @PC _epilogue_{}", fn_name));
       }
 
-      Stmt::If { cond, then_branch, else_branch } => {
+      Stmt::If {
+        cond,
+        then_branch,
+        else_branch,
+      } => {
         self.gen_expr(cond);
         self.pop("@A");
 
         let false_label = self.new_label("false_label");
-        let end_label   = self.new_label("end_label");
+        let end_label = self.new_label("end_label");
 
         // jumps to false_label if cond == false
-        self.line(&format!("JIQ {} @A @Z", false_label)); 
+        self.line(&format!("JIQ {} @A @Z", false_label));
         // generates statements for then_branch
         self.gen_stmt(then_branch, fn_name);
 
-        if let Some(e) = else_branch { // if there is an else branch
+        if let Some(e) = else_branch {
+          // if there is an else branch
           // jump to else branch, creates false & end labels
           self.line(&format!("SET @PC {}", end_label));
           self.label(&false_label);
@@ -156,7 +160,8 @@ impl Codegen {
       Stmt::VarDecl { ty, name, init } => {
         let offset = self.next_offset;
         self.next_offset += 1;
-        self.scopes
+        self
+          .scopes
           .last_mut()
           .expect("No active scope")
           .insert(name.clone(), offset);
@@ -205,7 +210,7 @@ impl Codegen {
       Expr::Ident(s) => {
         let offset = self.resolve_var(s);
         self.line(&format!("SUM @B @L {}", offset)); // @B = address
-        self.line("LDR @A @B");                      // @A = value
+        self.line("LDR @A @B"); // @A = value
         self.push("@A");
       }
 
@@ -251,7 +256,7 @@ impl Codegen {
     match op {
       TokenKind::Lt => {
         let true_label = self.new_label("less_than");
-        let end_label  = self.new_label("end_cmp");
+        let end_label = self.new_label("end_cmp");
         self.line(&format!("JLT {} @A @B", true_label));
         self.line("SET @A 0"); // push 0 to stack for expr
         self.line(&format!("SET @PC {}", end_label));

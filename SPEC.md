@@ -31,6 +31,8 @@ STR \<RD> \<RS2>       | Stores value from RS2 into RAM address of RD
 JIQ \<RD> \<RS1> \<RS2> | Jumps to address written in RD if RS1 == RS2
 JLT \<RD> \<RS1> \<RS2> | Jumps to address written in RD if RS1 < RS2
 SET \<RD> \<RS2>       | Sets RD to value of RS2
+PSH \<RS2> | Pushes value in RS2 to stack
+POP \<RD> | Pops value from stack into RD
 HLT                  | Halts all operations
 
 

@@ -99,6 +99,16 @@ impl Cpu {
         self.data_locs[rd] = self.data_locs[rs2];
       }
 
+      (0xD, _, _, rs2, _) => {
+        self.ram[self.data_locs[13] as usize] = self.data_locs[rs2];
+        self.data_locs[13] += 1;
+      }
+
+      (0xE, rd, _, _, _) => {
+        self.data_locs[13] -= 1;
+        self.data_locs[rd] = self.ram[self.data_locs[13] as usize];
+      }
+
       (0xF, _, _, _, _) => return false,
 
       _ => {

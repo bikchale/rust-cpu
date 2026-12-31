@@ -47,6 +47,9 @@ pub enum Instr {
   JIQ(Data_loc, Data_loc, Data_loc),
   JLT(Data_loc, Data_loc, Data_loc),
   SET(Data_loc, Data_loc),
+
+  PSH(Data_loc),
+  POP(Data_loc),
   HLT,
 
   // assembler instructions & labels
@@ -148,6 +151,8 @@ pub fn tokenize(filepath: &str) -> Vec<Instr> {
           instrs_vec.push(Instr::JLT(parse_u16(rd), parse_u16(rs1), parse_u16(rs2)))
         }
         ["SET", rd, rs2] => instrs_vec.push(Instr::SET(parse_u16(rd), parse_u16(rs2))),
+        ["PSH", rs2] => instrs_vec.push(Instr::PSH(parse_u16(rs2))),
+        ["POP", rd] => instrs_vec.push(Instr::POP(parse_u16(rd))),
         _ => panic!("Invalid or unsupported instruction: {}", clean_line),
       }
     }
@@ -206,6 +211,8 @@ fn resolve_labels(instrs: Vec<Instr>) -> Vec<Instr> {
       Instr::JIQ(a, b, c) => Some(Instr::JIQ(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
       Instr::JLT(a, b, c) => Some(Instr::JLT(resolve_loc(a), resolve_loc(b), resolve_loc(c))),
       Instr::SET(a, b) => Some(Instr::SET(resolve_loc(a), resolve_loc(b))),
+      Instr::PSH(a) => Some(Instr::PSH(resolve_loc(a))),
+      Instr::POP(a) => Some(Instr::POP(resolve_loc(a))),
       other => Some(other),
     })
     .collect()

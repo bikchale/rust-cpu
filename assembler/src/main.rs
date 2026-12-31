@@ -155,6 +155,16 @@ fn main() {
           compiled.push_str(&format!("C{}0{}0000\n", bdl(rd), bdl(rs2)));
         }
       }
+      parsing::Instr::PSH(rs2) => {
+        if let Some(op) = Data_loc::get_opcode(rs2) {
+          compiled.push_str(&format!("D00F{:04X}\n", op));
+        } else {
+          compiled.push_str(&format!("D00{}0000\n", bdl(rs2)));
+        }
+      }
+      parsing::Instr::POP(rd) => {
+        compiled.push_str(&format!("E{}000000\n", bdl(rd)));
+      }
     };
   }
 
